@@ -1,0 +1,400 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Sidebar from '../../components/Sidebar.astro';
+---
+
+<AdminLayout title="Agregar perfume">
+  <Fragment slot="sidebar">
+    <Sidebar />
+  </Fragment>
+
+  <div class="topbar">
+    <div>
+      <div class="page-title">Agregar / Editar perfume</div>
+      <div class="page-subtitle">Sube imagen, calcula precio y guarda inventario</div>
+    </div>
+
+    <button class="btn btn-primary" onclick="window.location.href='/admin'">
+      ← Volver
+    </button>
+  </div>
+
+  <div class="formulario glass">
+    <div class="grid">
+      <div>
+        <label>Nombre</label>
+        <input id="nombre" class="input" type="text" />
+      </div>
+
+      <div>
+        <label>Marca</label>
+        <input id="marca" class="input" type="text" />
+      </div>
+
+      <div>
+        <label>ML</label>
+        <input id="ml" class="input" type="number" />
+      </div>
+
+      <div>
+        <label>Stock</label>
+        <input id="stock" class="input" type="number" />
+      </div>
+
+      <div>
+        <label>Costo compra</label>
+        <input id="costo" class="input calculo" type="number" />
+      </div>
+
+      <div>
+        <label>Flete unitario</label>
+        <input id="flete" class="input calculo" type="number" />
+      </div>
+
+      <div>
+        <label>Margen %</label>
+        <input id="margen" class="input calculo" type="number" value="30" />
+      </div>
+
+      <div>
+        <label>IVA %</label>
+        <input id="iva" class="input calculo" type="number" value="19" />
+      </div>
+
+      <div>
+        <label>Precio final</label>
+        <input id="precio" class="input" type="number" />
+      </div>
+
+      <div>
+        <label>Utilidad estimada</label>
+        <div id="utilidad" class="utilidad">$0</div>
+      </div>
+
+      <div>
+        <label>Género</label>
+        <select id="genero" class="input">
+          <option value="Hombre">Hombre</option>
+          <option value="Mujer">Mujer</option>
+          <option value="Unisex">Unisex</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Sucursal</label>
+        <select id="sucursal" class="input">
+          <option value="Nuite Principal">Nuite Principal</option>
+          <option value="Nuite Mall">Nuite Mall</option>
+          <option value="Bodega">Bodega</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Ubicación</label>
+        <input id="ubicacion" class="input" type="text" />
+      </div>
+
+      <div>
+        <label>SKU</label>
+        <input id="sku" class="input" type="text" />
+      </div>
+
+      <div class="full">
+        <label>Imagen del perfume</label>
+
+        <div class="uploadBox">
+          <input id="imagenArchivo" type="file" accept="image/*" />
+          <input id="imagen" class="input" type="hidden" />
+
+          <div class="previewWrap">
+            <img id="previewImagen" src="" alt="Vista previa" />
+            <div>
+              <strong>Subir imagen</strong>
+              <p>Selecciona una foto desde tu PC o celular.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="full">
+        <label>Nota interna</label>
+        <textarea id="nota" class="input"></textarea>
+      </div>
+    </div>
+
+    <button id="guardarBtn" class="guardarBtn">
+      Guardar perfume
+    </button>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+    const supabase = createClient(
+      'https://anawpjjrtxzutillpnoz.supabase.co',
+      'sb_publishable_s9BoS3q6FoCAHZ9BdPgH3g_uuR7UtNZ'
+    );
+
+    const { data: sessionData } = await supabase.auth.getSession();
+
+    if (!sessionData.session) {
+      window.location.href = '/login';
+    }
+
+    const calculos = document.querySelectorAll('.calculo');
+    const imagenArchivo = document.getElementById('imagenArchivo');
+    const previewImagen = document.getElementById('previewImagen');
+
+    function calcularPrecio() {
+      const costo = Number(document.getElementById('costo').value || 0);
+      const flete = Number(document.getElementById('flete').value || 0);
+      const margen = Number(document.getElementById('margen').value || 0);
+      const iva = Number(document.getElementById('iva').value || 0);
+
+      const base = costo + flete;
+      const ganancia = base * (margen / 100);
+      const subtotal = base + ganancia;
+      const ivaValor = subtotal * (iva / 100);
+      const total = Math.round(subtotal + ivaValor);
+
+      document.getElementById('precio').value = total;
+
+      document.getElementById('utilidad').innerText =
+        '$' + Math.round(ganancia).toLocaleString('es-CL');
+    }
+
+    calculos.forEach((input) => {
+      input.addEventListener('input', calcularPrecio);
+    });
+
+    imagenArchivo.addEventListener('change', () => {
+      const file = imagenArchivo.files[0];
+
+      if (!file) return;
+
+      previewImagen.src = URL.createObjectURL(file);
+      previewImagen.style.display = 'block';
+    });
+
+    async function subirImagenSiExiste() {
+      const file = imagenArchivo.files[0];
+
+      if (!file) {
+        return document.getElementById('imagen').value;
+      }
+
+      const extension = file.name.split('.').pop();
+      const nombreArchivo = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
+
+      const { error } = await supabase.storage
+        .from('perfumes')
+        .upload(nombreArchivo, file);
+
+      if (error) {
+        console.log(error);
+        alert('Error al subir imagen');
+        return null;
+      }
+
+      const { data } = supabase.storage
+        .from('perfumes')
+        .getPublicUrl(nombreArchivo);
+
+      return data.publicUrl;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const perfumeId = params.get('id');
+
+    async function cargarPerfume() {
+      if (!perfumeId) return;
+
+      const { data } = await supabase
+        .from('perfumes')
+        .select('*')
+        .eq('id', perfumeId)
+        .single();
+
+      if (!data) return;
+
+      document.getElementById('nombre').value = data.nombre || '';
+      document.getElementById('marca').value = data.marca || '';
+      document.getElementById('ml').value = data.ml || '';
+      document.getElementById('stock').value = data.stock || '';
+      document.getElementById('costo').value = data.costo_compra || '';
+      document.getElementById('flete').value = data.flete_unitario || '';
+      document.getElementById('margen').value = data.margen_porcentaje || '';
+      document.getElementById('iva').value = data.iva_porcentaje || '';
+      document.getElementById('precio').value = data.precio || '';
+      document.getElementById('genero').value = data.genero || 'Unisex';
+      document.getElementById('sucursal').value = data.sucursal || 'Nuite Principal';
+      document.getElementById('ubicacion').value = data.ubicacion || '';
+      document.getElementById('sku').value = data.codigo_sku || '';
+      document.getElementById('imagen').value = data.imagen_url || '';
+      document.getElementById('nota').value = data.nota_interna || '';
+
+      if (data.imagen_url) {
+        previewImagen.src = data.imagen_url;
+        previewImagen.style.display = 'block';
+      }
+
+      calcularPrecio();
+    }
+
+    cargarPerfume();
+
+    document.getElementById('guardarBtn').addEventListener('click', async () => {
+      const imagen_url = await subirImagenSiExiste();
+
+      if (imagen_url === null) return;
+
+      const payload = {
+        nombre: document.getElementById('nombre').value,
+        marca: document.getElementById('marca').value,
+        ml: Number(document.getElementById('ml').value),
+        stock: Number(document.getElementById('stock').value),
+        costo_compra: Number(document.getElementById('costo').value),
+        flete_unitario: Number(document.getElementById('flete').value),
+        margen_porcentaje: Number(document.getElementById('margen').value),
+        iva_porcentaje: Number(document.getElementById('iva').value),
+        precio: Number(document.getElementById('precio').value),
+        precio_sugerido: Number(document.getElementById('precio').value),
+        utilidad_estimada:
+          Number(document.getElementById('precio').value) -
+          Number(document.getElementById('costo').value) -
+          Number(document.getElementById('flete').value),
+        genero: document.getElementById('genero').value,
+        sucursal: document.getElementById('sucursal').value,
+        ubicacion: document.getElementById('ubicacion').value,
+        codigo_sku: document.getElementById('sku').value,
+        imagen_url,
+        nota_interna: document.getElementById('nota').value,
+      };
+
+      let error = null;
+
+      if (perfumeId) {
+        const response = await supabase
+          .from('perfumes')
+          .update(payload)
+          .eq('id', perfumeId);
+
+        error = response.error;
+      } else {
+        const response = await supabase
+          .from('perfumes')
+          .insert({
+            ...payload,
+            activo: true
+          });
+
+        error = response.error;
+      }
+
+      if (error) {
+        alert('Error al guardar');
+        console.log(error);
+        return;
+      }
+
+      alert(perfumeId ? 'Perfume actualizado 🔥' : 'Perfume agregado 🔥');
+      window.location.href = '/admin';
+    });
+  </script>
+
+  <style>
+    .formulario {
+      padding: 28px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 22px;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-weight: bold;
+    }
+
+    textarea.input {
+      min-height: 140px;
+      padding-top: 16px;
+      resize: vertical;
+    }
+
+    .utilidad {
+      height: 58px;
+      border-radius: 20px;
+      background: rgba(34,197,94,.12);
+      border: 1px solid rgba(34,197,94,.25);
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      font-size: 22px;
+      font-weight: bold;
+      color: #8fffad;
+    }
+
+    .uploadBox {
+      border: 1px dashed rgba(212,175,55,.45);
+      border-radius: 24px;
+      padding: 20px;
+      background: rgba(255,255,255,.03);
+      cursor: pointer;
+    }
+
+    .uploadBox input[type="file"] {
+      width: 100%;
+      margin-bottom: 16px;
+      color: var(--muted);
+    }
+
+    .previewWrap {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .previewWrap img {
+      display: none;
+      width: 110px;
+      height: 130px;
+      object-fit: contain;
+      border-radius: 18px;
+      background: rgba(0,0,0,.35);
+      border: 1px solid rgba(212,175,55,.25);
+    }
+
+    .previewWrap strong {
+      color: var(--gold2);
+      font-size: 20px;
+    }
+
+    .previewWrap p {
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+
+    .guardarBtn {
+      width: 100%;
+      margin-top: 34px;
+      border: none;
+      border-radius: 22px;
+      padding: 20px;
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 900;
+      color: #111;
+      background: linear-gradient(135deg, #8a6617, #d4af37, #f5d76e);
+      box-shadow: 0 20px 40px rgba(212,175,55,.22);
+    }
+  </style>
+</AdminLayout>

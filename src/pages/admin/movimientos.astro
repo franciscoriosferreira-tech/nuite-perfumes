@@ -1,0 +1,597 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Sidebar from '../../components/Sidebar.astro';
+---
+
+<AdminLayout title="Movimientos">
+
+  <Fragment slot="sidebar">
+    <Sidebar />
+  </Fragment>
+
+  <div class="topbar">
+
+    <div>
+
+      <div class="page-title">
+        Movimientos
+      </div>
+
+      <div class="page-subtitle">
+        Historial completo del inventario
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="glass contenedor">
+
+    <div class="filtros">
+
+      <input
+        id="buscador"
+        class="input"
+        type="text"
+        placeholder="Buscar producto, usuario o motivo..."
+      />
+
+      <select id="tipoFiltro" class="input">
+
+        <option value="">
+          Todos los movimientos
+        </option>
+
+        <option value="entrada_stock">
+          Entrada stock
+        </option>
+
+        <option value="salida_stock">
+          Salida stock
+        </option>
+
+        <option value="venta">
+          Venta
+        </option>
+
+        <option value="desactivar_producto">
+          Desactivación
+        </option>
+
+      </select>
+
+    </div>
+
+    <div id="lista" class="lista"></div>
+
+  </div>
+
+  <script type="module">
+
+    import { createClient }
+      from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+    const supabase = createClient(
+      'https://anawpjjrtxzutillpnoz.supabase.co',
+      'sb_publishable_s9BoS3q6FoCAHZ9BdPgH3g_uuR7UtNZ'
+    );
+
+    const { data: sessionData } =
+      await supabase.auth.getSession();
+
+    if (!sessionData.session) {
+      window.location.href = '/login';
+    }
+
+    const lista =
+      document.getElementById('lista');
+
+    const buscador =
+      document.getElementById('buscador');
+
+    const tipoFiltro =
+      document.getElementById('tipoFiltro');
+
+    let movimientos = [];
+
+    async function cargarMovimientos() {
+
+      const { data, error } = await supabase
+        .from('movimientos_inventario')
+        .select(`
+          *,
+          perfumes (
+            nombre,
+            marca,
+            imagen_url
+          )
+        `)
+        .order('creado_en', {
+          ascending: false
+        });
+
+      if (error) {
+
+        console.log(error);
+
+        return;
+
+      }
+
+      movimientos = data || [];
+
+      renderMovimientos(movimientos);
+
+    }
+
+    function colorTipo(tipo) {
+
+      switch (tipo) {
+
+        case 'entrada_stock':
+          return 'green';
+
+        case 'salida_stock':
+          return 'orange';
+
+        case 'venta':
+          return 'gold';
+
+        case 'desactivar_producto':
+          return 'red';
+
+        default:
+          return 'default';
+
+      }
+
+    }
+
+    function textoTipo(tipo) {
+
+      switch (tipo) {
+
+        case 'entrada_stock':
+          return 'Entrada stock';
+
+        case 'salida_stock':
+          return 'Salida stock';
+
+        case 'venta':
+          return 'Venta';
+
+        case 'desactivar_producto':
+          return 'Producto desactivado';
+
+        default:
+          return tipo;
+
+      }
+
+    }
+
+    function formatearFecha(fecha) {
+
+      return new Date(fecha)
+        .toLocaleString('es-CL');
+
+    }
+
+    function renderMovimientos(listaMovimientos) {
+
+      lista.innerHTML =
+        listaMovimientos.map((m) => `
+
+          <div class="movimiento glass">
+
+            <div class="imagenWrap">
+
+              <img
+                src="${
+                  m.perfumes?.imagen_url ||
+                  'https://placehold.co/200x250/080808/d4af37?text=Nuite'
+                }"
+              />
+
+            </div>
+
+            <div class="contenido">
+
+              <div class="header">
+
+                <div>
+
+                  <h2>
+                    ${m.perfumes?.nombre || 'Perfume'}
+                  </h2>
+
+                  <div class="marca">
+                    ${m.perfumes?.marca || ''}
+                  </div>
+
+                </div>
+
+                <div class="tipo ${colorTipo(m.tipo)}">
+
+                  ${textoTipo(m.tipo)}
+
+                </div>
+
+              </div>
+
+              <div class="infoGrid">
+
+                <div class="infoCard">
+
+                  <span>Cantidad</span>
+
+                  <strong>
+                    ${m.cantidad}
+                  </strong>
+
+                </div>
+
+                <div class="infoCard">
+
+                  <span>Stock anterior</span>
+
+                  <strong>
+                    ${m.stock_anterior}
+                  </strong>
+
+                </div>
+
+                <div class="infoCard">
+
+                  <span>Stock nuevo</span>
+
+                  <strong>
+                    ${m.stock_nuevo}
+                  </strong>
+
+                </div>
+
+              </div>
+
+              <div class="detalle">
+
+                <div>
+                  👤 ${m.usuario_email || 'Sin usuario'}
+                </div>
+
+                <div>
+                  📝 ${m.motivo || 'Sin motivo'}
+                </div>
+
+                <div>
+                  📍 ${m.sucursal_origen || 'Sin sucursal'}
+                </div>
+
+                <div>
+                  🕒 ${formatearFecha(m.creado_en)}
+                </div>
+
+              </div>
+
+              ${
+                m.nota
+                  ? `
+                    <div class="nota">
+                      ${m.nota}
+                    </div>
+                  `
+                  : ''
+              }
+
+            </div>
+
+          </div>
+
+        `).join('');
+
+    }
+
+    function aplicarFiltros() {
+
+      const texto =
+        buscador.value.toLowerCase();
+
+      const tipo =
+        tipoFiltro.value;
+
+      const filtrados =
+        movimientos.filter((m) => {
+
+          const coincideTexto =
+
+            String(m.perfumes?.nombre || '')
+              .toLowerCase()
+              .includes(texto)
+
+            ||
+
+            String(m.usuario_email || '')
+              .toLowerCase()
+              .includes(texto)
+
+            ||
+
+            String(m.motivo || '')
+              .toLowerCase()
+              .includes(texto);
+
+          const coincideTipo =
+            !tipo || m.tipo === tipo;
+
+          return coincideTexto && coincideTipo;
+
+        });
+
+      renderMovimientos(filtrados);
+
+    }
+
+    buscador.addEventListener(
+      'input',
+      aplicarFiltros
+    );
+
+    tipoFiltro.addEventListener(
+      'change',
+      aplicarFiltros
+    );
+
+    cargarMovimientos();
+
+  </script>
+
+  <style>
+
+    .contenedor {
+
+      padding: 28px;
+
+    }
+
+    .filtros {
+
+      display: grid;
+
+      grid-template-columns:
+        1fr 260px;
+
+      gap: 18px;
+
+      margin-bottom: 24px;
+
+    }
+
+    .lista {
+
+      display: flex;
+
+      flex-direction: column;
+
+      gap: 20px;
+
+    }
+
+    .movimiento {
+
+      padding: 22px;
+
+      display: grid;
+
+      grid-template-columns:
+        120px 1fr;
+
+      gap: 22px;
+
+      align-items: center;
+
+    }
+
+    .imagenWrap {
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+    }
+
+    .imagenWrap img {
+
+      width: 100px;
+
+      height: 140px;
+
+      object-fit: contain;
+
+      border-radius: 18px;
+
+      background: rgba(255,255,255,.03);
+
+    }
+
+    .contenido {
+      width: 100%;
+    }
+
+    .header {
+
+      display: flex;
+
+      justify-content: space-between;
+
+      gap: 20px;
+
+      align-items: center;
+
+    }
+
+    h2 {
+
+      margin: 0;
+
+      color: #fff7df;
+
+    }
+
+    .marca {
+
+      margin-top: 6px;
+
+      color: var(--gold2);
+
+    }
+
+    .tipo {
+
+      padding: 10px 18px;
+
+      border-radius: 999px;
+
+      font-weight: bold;
+
+      font-size: 14px;
+
+    }
+
+    .green {
+
+      background: rgba(34,197,94,.14);
+
+      color: #9cffb7;
+
+    }
+
+    .orange {
+
+      background: rgba(245,158,11,.14);
+
+      color: #ffd58f;
+
+    }
+
+    .gold {
+
+      background: rgba(212,175,55,.14);
+
+      color: var(--gold2);
+
+    }
+
+    .red {
+
+      background: rgba(239,68,68,.14);
+
+      color: #ffb4b4;
+
+    }
+
+    .infoGrid {
+
+      margin-top: 18px;
+
+      display: grid;
+
+      grid-template-columns:
+        repeat(auto-fit, minmax(160px, 1fr));
+
+      gap: 14px;
+
+    }
+
+    .infoCard {
+
+      background: rgba(255,255,255,.03);
+
+      border: 1px solid rgba(212,175,55,.12);
+
+      border-radius: 18px;
+
+      padding: 16px;
+
+    }
+
+    .infoCard span {
+
+      display: block;
+
+      color: var(--muted);
+
+      margin-bottom: 8px;
+
+      font-size: 14px;
+
+    }
+
+    .infoCard strong {
+
+      color: var(--gold2);
+
+      font-size: 24px;
+
+    }
+
+    .detalle {
+
+      margin-top: 18px;
+
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap: 16px;
+
+      color: var(--muted);
+
+      font-size: 14px;
+
+    }
+
+    .nota {
+
+      margin-top: 18px;
+
+      padding: 16px;
+
+      border-radius: 16px;
+
+      background: rgba(255,255,255,.03);
+
+      border: 1px solid rgba(212,175,55,.12);
+
+      color: white;
+
+    }
+
+    @media (max-width: 800px) {
+
+      .filtros {
+
+        grid-template-columns: 1fr;
+
+      }
+
+      .movimiento {
+
+        grid-template-columns: 1fr;
+
+      }
+
+      .header {
+
+        flex-direction: column;
+
+        align-items: flex-start;
+
+      }
+
+    }
+
+  </style>
+
+</AdminLayout>

@@ -1,0 +1,284 @@
+---
+const pathname = Astro.url.pathname;
+---
+
+<aside class="sidebar glass">
+
+  <div>
+
+    <div class="logo">
+
+      <div class="logo-icon">
+        ✨
+      </div>
+
+      <div>
+
+        <div class="brand">
+          NUITE
+        </div>
+
+        <div class="subbrand">
+          PERFUMES
+        </div>
+
+      </div>
+
+    </div>
+
+    <nav class="menu">
+
+      <a
+        href="/admin"
+        class={`item ${pathname === '/admin' ? 'active' : ''}`}
+      >
+        <span class="emoji">📦</span>
+        Inventario
+      </a>
+
+      <a
+        href="/admin/agregar"
+        class={`item ${pathname === '/admin/agregar' ? 'active' : ''}`}
+      >
+        <span class="emoji">➕</span>
+        Agregar perfume
+      </a>
+
+      <a
+      href="/admin/reportes"
+      class={`item ${pathname === '/admin/reportes' ? 'active' : ''}`}
+    >
+      <span>📊</span>
+        Reportes
+      </a>
+
+      <a href="#" class="item">
+        <span class="emoji">⚠️</span>
+        Bajo stock
+      </a>
+
+      <a
+        href="/admin/movimientos"
+        class={`item ${pathname === '/admin/movimientos' ? 'active' : ''}`}
+      >
+        <span>🧾</span>
+        Movimientos
+      </a>
+      
+      <a
+        href="/admin/ventas"
+        class={`item ${pathname === '/admin/ventas' ? 'active' : ''}`}
+      >
+        <span>💵</span>
+        Ventas
+      </a>
+
+      <a href="#" class="item">
+        <span class="emoji">⚙️</span>
+        Ajustes
+      </a>
+
+    </nav>
+
+  </div>
+
+  <button id="logoutBtn" class="logoutBtn">
+    Cerrar sesión
+  </button>
+
+</aside>
+
+<script type="module">
+
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+  const supabase = createClient(
+    'https://anawpjjrtxzutillpnoz.supabase.co',
+    'sb_publishable_s9BoS3q6FoCAHZ9BdPgH3g_uuR7UtNZ'
+  );
+
+  document.getElementById('logoutBtn').addEventListener('click', async () => {
+
+    await supabase.auth.signOut();
+
+    window.location.href = '/login';
+
+  });
+
+</script>
+
+<style>
+
+  .sidebar {
+    width: 300px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-right: 1px solid rgba(212,175,55,.15);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 42px;
+  }
+
+  .logo-icon {
+    width: 64px;
+    height: 64px;
+
+    border-radius: 22px;
+
+    background:
+      linear-gradient(
+        135deg,
+        #d4af37,
+        #f5d76e
+      );
+
+    color: black;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 30px;
+    font-weight: bold;
+
+    box-shadow:
+      0 12px 30px rgba(212,175,55,.25);
+  }
+
+  .brand {
+    font-size: 34px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #f5d76e;
+  }
+
+  .subbrand {
+    font-size: 12px;
+    letter-spacing: 6px;
+    color: #b89a3d;
+    margin-top: 2px;
+  }
+
+  .menu {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    text-decoration: none;
+    color: white;
+
+    padding: 16px 18px;
+
+    border-radius: 18px;
+
+    transition: .2s ease;
+
+    border: 1px solid transparent;
+
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  .item:hover {
+
+    background:
+      rgba(212,175,55,.08);
+
+    border-color:
+      rgba(212,175,55,.15);
+
+    transform: translateX(4px);
+
+  }
+
+  .active {
+
+    background:
+      linear-gradient(
+        135deg,
+        rgba(212,175,55,.18),
+        rgba(245,215,110,.12)
+      );
+
+    border-color:
+      rgba(212,175,55,.28);
+
+    color:
+      #f5d76e;
+
+    box-shadow:
+      0 10px 30px rgba(212,175,55,.12);
+
+  }
+
+  .emoji {
+    font-size: 20px;
+  }
+
+  .logoutBtn {
+
+    border: none;
+
+    padding: 16px;
+
+    border-radius: 18px;
+
+    background:
+      linear-gradient(
+        135deg,
+        #991b1b,
+        #dc2626
+      );
+
+    color: white;
+
+    cursor: pointer;
+
+    font-weight: bold;
+
+    font-size: 15px;
+
+    transition: .2s ease;
+
+    box-shadow:
+      0 10px 25px rgba(220,38,38,.18);
+
+  }
+
+  .logoutBtn:hover {
+    transform: translateY(-2px);
+  }
+
+  @media (max-width: 900px) {
+
+    .sidebar {
+      width: 100%;
+      border-right: none;
+      border-bottom: 1px solid rgba(212,175,55,.12);
+    }
+
+    .menu {
+      overflow-x: auto;
+      flex-direction: row;
+      padding-bottom: 8px;
+    }
+
+    .item {
+      white-space: nowrap;
+    }
+
+  }
+
+</style>

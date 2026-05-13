@@ -1,0 +1,121 @@
+---
+---
+
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Login Nuite</title>
+
+    <style>
+      body {
+        margin: 0;
+        background: #0f0f0f;
+        color: white;
+        font-family: Arial;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background: #181818;
+        padding: 40px;
+        border-radius: 20px;
+        border: 1px solid #2a2a2a;
+      }
+
+      h1 {
+        margin-top: 0;
+        text-align: center;
+      }
+
+      input {
+        width: 100%;
+        padding: 14px;
+        margin-top: 15px;
+        border-radius: 10px;
+        border: none;
+        background: #222;
+        color: white;
+        font-size: 16px;
+        box-sizing: border-box;
+      }
+
+      button {
+        width: 100%;
+        margin-top: 20px;
+        padding: 14px;
+        border: none;
+        border-radius: 10px;
+        background: #facc15;
+        color: black;
+        font-weight: bold;
+        cursor: pointer;
+        font-size: 16px;
+      }
+
+      .mensaje {
+        margin-top: 20px;
+        text-align: center;
+      }
+    </style>
+  </head>
+
+  <body>
+
+    <div class="card">
+
+      <h1>Admin Nuite</h1>
+
+      <input id="email" type="email" placeholder="Correo" />
+
+      <input id="password" type="password" placeholder="Contraseña" />
+
+      <button id="loginBtn">
+        Ingresar
+      </button>
+
+      <div class="mensaje" id="mensaje"></div>
+
+    </div>
+
+    <script type="module">
+      import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+      const supabase = createClient(
+        'https://anawpjjrtxzutillpnoz.supabase.co',
+        'sb_publishable_s9BoS3q6FoCAHZ9BdPgH3g_uuR7UtNZ'
+      );
+
+      const email = document.getElementById('email');
+      const password = document.getElementById('password');
+      const loginBtn = document.getElementById('loginBtn');
+      const mensaje = document.getElementById('mensaje');
+
+      loginBtn.addEventListener('click', async () => {
+
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.value,
+          password: password.value,
+        });
+
+        if (error) {
+          mensaje.innerText = 'Correo o contraseña incorrectos';
+          mensaje.style.color = 'red';
+          return;
+        }
+
+        mensaje.innerText = 'Ingresando...';
+        mensaje.style.color = '#22c55e';
+
+        setTimeout(() => {
+          window.location.href = '/admin';
+        }, 1000);
+      });
+    </script>
+
+  </body>
+</html>

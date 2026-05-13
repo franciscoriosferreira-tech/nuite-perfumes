@@ -1,0 +1,364 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Sidebar from '../../components/Sidebar.astro';
+---
+
+<AdminLayout title="Reportes">
+  <Fragment slot="sidebar">
+    <Sidebar />
+  </Fragment>
+
+  <div class="topbar">
+    <div>
+      <div class="page-title">Reportes</div>
+      <div class="page-subtitle">Ventas, utilidad, stock y ranking de productos</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat glass">
+      <span>Ventas totales</span>
+      <strong id="ventasTotales">$0</strong>
+    </div>
+
+    <div class="stat glass">
+      <span>Utilidad estimada</span>
+      <strong id="utilidadTotal">$0</strong>
+    </div>
+
+    <div class="stat glass">
+      <span>Unidades vendidas</span>
+      <strong id="unidadesVendidas">0</strong>
+    </div>
+
+    <div class="stat glass">
+      <span>Bajo stock</span>
+      <strong id="bajoStock">0</strong>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel glass">
+      <h2>Productos más vendidos</h2>
+      <div id="ranking" class="lista"></div>
+    </section>
+
+    <section class="panel glass">
+      <h2>Productos bajo stock</h2>
+      <div id="stockBajoLista" class="lista"></div>
+    </section>
+
+    <section class="panel glass full">
+      <h2>Últimas ventas</h2>
+      <div id="ultimasVentas" class="lista"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+    const supabase = createClient(
+      'https://anawpjjrtxzutillpnoz.supabase.co',
+      'sb_publishable_s9BoS3q6FoCAHZ9BdPgH3g_uuR7UtNZ'
+    );
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) window.location.href = '/login';
+
+    const formatoCLP = (valor) =>
+      '$' + Number(valor || 0).toLocaleString('es-CL');
+
+    async function cargarReportes() {
+      const { data: ventas } = await supabase
+        .from('ventas')
+        .select(`
+          *,
+          perfumes (
+            nombre,
+            marca,
+            imagen_url,
+            costo_compra,
+            flete_unitario,
+            stock,
+            stock_minimo
+          )
+        `)
+        .order('creado_en', { ascending: false });
+
+      const { data: perfumes } = await supabase
+        .from('perfumes')
+        .select('*')
+        .eq('activo', true);
+
+      const ventasLista = ventas || [];
+      const perfumesLista = perfumes || [];
+
+      const ventasTotales = ventasLista.reduce(
+        (total, venta) => total + Number(venta.total || 0),
+        0
+      );
+
+      const unidadesVendidas = ventasLista.reduce(
+        (total, venta) => total + Number(venta.cantidad || 0),
+        0
+      );
+
+      const utilidadTotal = ventasLista.reduce((total, venta) => {
+        const costo = Number(venta.perfumes?.costo_compra || 0);
+        const flete = Number(venta.perfumes?.flete_unitario || 0);
+        const utilidadUnidad =
+          Number(venta.precio_unitario || 0) - costo - flete;
+
+        return total + utilidadUnidad * Number(venta.cantidad || 0);
+      }, 0);
+
+      const bajoStock = perfumesLista.filter(
+        (p) => Number(p.stock || 0) <= Number(p.stock_minimo || 2)
+      );
+
+      document.getElementById('ventasTotales').innerText =
+        formatoCLP(ventasTotales);
+
+      document.getElementById('utilidadTotal').innerText =
+        formatoCLP(utilidadTotal);
+
+      document.getElementById('unidadesVendidas').innerText =
+        unidadesVendidas;
+
+      document.getElementById('bajoStock').innerText =
+        bajoStock.length;
+
+      renderRanking(ventasLista);
+      renderStockBajo(bajoStock);
+      renderUltimasVentas(ventasLista.slice(0, 10));
+    }
+
+    function renderRanking(ventas) {
+      const acumulado = {};
+
+      ventas.forEach((venta) => {
+        const id = venta.perfume_id;
+
+        if (!acumulado[id]) {
+          acumulado[id] = {
+            nombre: venta.perfumes?.nombre || 'Producto',
+            marca: venta.perfumes?.marca || '',
+            imagen: venta.perfumes?.imagen_url || '',
+            cantidad: 0,
+            total: 0,
+          };
+        }
+
+        acumulado[id].cantidad += Number(venta.cantidad || 0);
+        acumulado[id].total += Number(venta.total || 0);
+      });
+
+      const ranking = Object.values(acumulado)
+        .sort((a, b) => b.cantidad - a.cantidad)
+        .slice(0, 8);
+
+      const contenedor = document.getElementById('ranking');
+
+      if (!ranking.length) {
+        contenedor.innerHTML = '<p class="empty">Aún no hay ventas registradas.</p>';
+        return;
+      }
+
+      contenedor.innerHTML = ranking.map((item, index) => `
+        <div class="item">
+          <div class="numero">${index + 1}</div>
+          <img src="${item.imagen || 'https://placehold.co/100x130/080808/d4af37?text=Nuite'}" />
+          <div>
+            <strong>${item.nombre}</strong>
+            <span>${item.marca}</span>
+          </div>
+          <div class="right">
+            <strong>${item.cantidad}</strong>
+            <span>${formatoCLP(item.total)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderStockBajo(lista) {
+      const contenedor = document.getElementById('stockBajoLista');
+
+      if (!lista.length) {
+        contenedor.innerHTML = '<p class="empty">No hay productos bajo stock.</p>';
+        return;
+      }
+
+      contenedor.innerHTML = lista.map((p) => `
+        <div class="item">
+          <img src="${p.imagen_url || 'https://placehold.co/100x130/080808/d4af37?text=Nuite'}" />
+          <div>
+            <strong>${p.nombre}</strong>
+            <span>${p.marca || ''}</span>
+          </div>
+          <div class="right alerta">
+            <strong>${p.stock || 0}</strong>
+            <span>Mín: ${p.stock_minimo || 2}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderUltimasVentas(ventas) {
+      const contenedor = document.getElementById('ultimasVentas');
+
+      if (!ventas.length) {
+        contenedor.innerHTML = '<p class="empty">Aún no hay ventas registradas.</p>';
+        return;
+      }
+
+      contenedor.innerHTML = ventas.map((v) => `
+        <div class="venta">
+          <div>
+            <strong>${v.perfumes?.nombre || 'Producto'}</strong>
+            <span>
+              ${v.cantidad} unidad(es) · ${v.metodo_pago || 'Sin método'} · ${v.canal_venta || ''}
+            </span>
+          </div>
+
+          <div class="right">
+            <strong>${formatoCLP(v.total)}</strong>
+            <span>${new Date(v.creado_en).toLocaleString('es-CL')}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    cargarReportes();
+  </script>
+
+  <style>
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 22px;
+      margin-bottom: 26px;
+    }
+
+    .stat {
+      padding: 26px;
+    }
+
+    .stat span {
+      color: var(--muted);
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .stat strong {
+      color: var(--gold2);
+      font-size: 34px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .panel {
+      padding: 26px;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    h2 {
+      margin-top: 0;
+      color: var(--gold2);
+    }
+
+    .lista {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .item,
+    .venta {
+      display: grid;
+      grid-template-columns: auto 58px 1fr auto;
+      gap: 14px;
+      align-items: center;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(212,175,55,.12);
+    }
+
+    .venta {
+      grid-template-columns: 1fr auto;
+    }
+
+    .numero {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      background: rgba(212,175,55,.14);
+      color: var(--gold2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+
+    img {
+      width: 48px;
+      height: 62px;
+      object-fit: contain;
+      border-radius: 12px;
+    }
+
+    strong {
+      display: block;
+      color: #fff7df;
+    }
+
+    span {
+      display: block;
+      color: var(--muted);
+      margin-top: 4px;
+      font-size: 14px;
+    }
+
+    .right {
+      text-align: right;
+    }
+
+    .alerta strong {
+      color: #ffb4b4;
+    }
+
+    .empty {
+      color: var(--muted);
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .item {
+        grid-template-columns: auto 48px 1fr;
+      }
+
+      .item .right {
+        grid-column: 1 / -1;
+        text-align: left;
+      }
+
+      .venta {
+        grid-template-columns: 1fr;
+      }
+
+      .right {
+        text-align: left;
+      }
+    }
+  </style>
+</AdminLayout>

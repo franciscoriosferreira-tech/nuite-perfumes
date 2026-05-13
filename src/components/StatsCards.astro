@@ -1,0 +1,170 @@
+---
+const {
+  totalPerfumes = 0,
+  stockTotal = 0,
+  bajoStock = 0,
+  valorInventario = 0
+} = Astro.props;
+---
+
+<div class="stats-grid">
+
+  <div class="card glass">
+
+    <div class="icon purple">
+      📦
+    </div>
+
+    <div>
+
+      <span>
+        Total perfumes
+      </span>
+
+      <strong>
+        {totalPerfumes}
+      </strong>
+
+      <small>
+        Productos activos
+      </small>
+
+    </div>
+
+  </div>
+
+  <div class="card glass">
+
+    <div class="icon green">
+      📊
+    </div>
+
+    <div>
+
+      <span>
+        Stock total
+      </span>
+
+      <strong>
+        {stockTotal}
+      </strong>
+
+      <small>
+        Unidades disponibles
+      </small>
+
+    </div>
+
+  </div>
+
+  <div class="card glass">
+
+    <div class="icon yellow">
+      ⚠️
+    </div>
+
+    <div>
+
+      <span>
+        Bajo stock
+      </span>
+
+      <strong>
+        {bajoStock}
+      </strong>
+
+      <small>
+        Productos a reponer
+      </small>
+
+    </div>
+
+  </div>
+
+  <div class="card glass">
+
+    <div class="icon blue">
+      💰
+    </div>
+
+    <div>
+
+      <span>
+        Valor inventario
+      </span>
+
+      <strong>
+        ${valorInventario.toLocaleString('es-CL')}
+      </strong>
+
+      <small>
+        Valor total stock
+      </small>
+
+    </div>
+
+  </div>
+
+</div>
+
+<style>
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+    margin-bottom: 24px;
+  }
+
+  .card {
+    padding: 22px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .icon {
+    width: 70px;
+    height: 70px;
+    border-radius: 22px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 32px;
+  }
+
+  .purple {
+    background: rgba(124,58,237,.15);
+  }
+
+  .green {
+    background: rgba(34,197,94,.15);
+  }
+
+  .yellow {
+    background: rgba(250,204,21,.15);
+  }
+
+  .blue {
+    background: rgba(59,130,246,.15);
+  }
+
+  span {
+    display: block;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  strong {
+    display: block;
+    font-size: 34px;
+    margin-bottom: 4px;
+  }
+
+  small {
+    color: var(--muted);
+  }
+
+</style>

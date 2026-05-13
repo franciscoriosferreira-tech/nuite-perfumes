@@ -1,0 +1,528 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Sidebar from '../../components/Sidebar.astro';
+---
+
+<AdminLayout title="Ventas">
+
+  <Fragment slot="sidebar">
+    <Sidebar />
+  </Fragment>
+
+  <div class="topbar">
+
+    <div>
+
+      <div class="page-title">
+        Ventas
+      </div>
+
+      <div class="page-subtitle">
+        Registra ventas y descuenta stock automáticamente
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="ventasBox glass">
+
+    <div class="grid">
+
+      <div class="full">
+
+        <label>Perfume</label>
+
+        <select id="perfume" class="input"></select>
+
+      </div>
+
+      <div>
+
+        <label>Cantidad</label>
+
+        <input
+          id="cantidad"
+          class="input"
+          type="number"
+          value="1"
+          min="1"
+        />
+
+      </div>
+
+      <div>
+
+        <label>Método pago</label>
+
+        <select id="metodo" class="input">
+
+          <option>Efectivo</option>
+          <option>Transferencia</option>
+          <option>Débito</option>
+          <option>Crédito</option>
+
+        </select>
+
+      </div>
+
+      <div>
+
+        <label>Canal venta</label>
+
+        <select id="canal" class="input">
+
+          <option>WhatsApp</option>
+          <option>Instagram</option>
+          <option>Tienda física</option>
+          <option>Web</option>
+
+        </select>
+
+      </div>
+
+      <div>
+
+        <label>Sucursal</label>
+
+        <select id="sucursal" class="input">
+
+          <option>Nuite Principal</option>
+          <option>Nuite Mall</option>
+          <option>Bodega</option>
+
+        </select>
+
+      </div>
+
+      <div>
+
+        <label>Cliente</label>
+
+        <input
+          id="cliente"
+          class="input"
+          type="text"
+        />
+
+      </div>
+
+      <div>
+
+        <label>Teléfono</label>
+
+        <input
+          id="telefono"
+          class="input"
+          type="text"
+        />
+
+      </div>
+
+      <div class="full">
+
+        <label>Nota</label>
+
+        <textarea
+          id="nota"
+          class="input"
+        ></textarea>
+
+      </div>
+
+    </div>
+
+    <div class="resumen">
+
+      <div class="cardResumen glass">
+
+        <span>Precio unitario</span>
+
+        <strong id="precioUnitario">
+          $0
+        </strong>
+
+      </div>
+
+      <div class="cardResumen glass">
+
+        <span>Total venta</span>
+
+        <strong id="totalVenta">
+          $0
+        </strong>
+
+      </div>
+
+      <div class="cardResumen glass">
+
+        <span>Stock restante</span>
+
+        <strong id="stockRestante">
+          0
+        </strong>
+
+      </div>
+
+    </div>
+
+    <button
+      id="registrarBtn"
+      class="registrarBtn"
+    >
+      Registrar venta
+    </button>
+
+  </div>
+
+  <script type="module">
+
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+    const supabase = createClient(
+      'https://anawpjjrtxzutillpnoz.supabase.co',
+      'sb_publishable_s9BoS3q6FoCAHZ9BdPgH3g_uuR7UtNZ'
+    );
+
+    const { data: sessionData } =
+      await supabase.auth.getSession();
+
+    if (!sessionData.session) {
+      window.location.href = '/login';
+    }
+
+    const usuario =
+      sessionData.session.user;
+
+    const perfumeSelect =
+      document.getElementById('perfume');
+
+    const cantidadInput =
+      document.getElementById('cantidad');
+
+    let perfumes = [];
+
+    async function cargarPerfumes() {
+
+      const { data } = await supabase
+        .from('perfumes')
+        .select('*')
+        .eq('activo', true)
+        .order('nombre');
+
+      perfumes = data || [];
+
+      perfumeSelect.innerHTML =
+        perfumes.map((p) => `
+          <option value="${p.id}">
+            ${p.nombre} — Stock: ${p.stock}
+          </option>
+        `).join('');
+
+      actualizarResumen();
+
+    }
+
+    function actualizarResumen() {
+
+      const perfume =
+        perfumes.find(
+          (p) => p.id === perfumeSelect.value
+        );
+
+      if (!perfume) return;
+
+      const cantidad =
+        Number(cantidadInput.value || 1);
+
+      const total =
+        cantidad * Number(perfume.precio || 0);
+
+      const restante =
+        Number(perfume.stock || 0) - cantidad;
+
+      document.getElementById('precioUnitario').innerText =
+        '$' + Number(perfume.precio || 0)
+          .toLocaleString('es-CL');
+
+      document.getElementById('totalVenta').innerText =
+        '$' + total.toLocaleString('es-CL');
+
+      document.getElementById('stockRestante').innerText =
+        restante;
+
+    }
+
+    perfumeSelect.addEventListener(
+      'change',
+      actualizarResumen
+    );
+
+    cantidadInput.addEventListener(
+      'input',
+      actualizarResumen
+    );
+
+    document.getElementById('registrarBtn')
+      .addEventListener('click', async () => {
+
+      const perfume =
+        perfumes.find(
+          (p) => p.id === perfumeSelect.value
+        );
+
+      if (!perfume) return;
+
+      const cantidad =
+        Number(cantidadInput.value || 1);
+
+      if (cantidad <= 0) {
+        alert('Cantidad inválida');
+        return;
+      }
+
+      if (cantidad > Number(perfume.stock || 0)) {
+        alert('No hay stock suficiente');
+        return;
+      }
+
+      const total =
+        cantidad * Number(perfume.precio || 0);
+
+      const stockNuevo =
+        Number(perfume.stock || 0) - cantidad;
+
+      const metodo =
+        document.getElementById('metodo').value;
+
+      const canal =
+        document.getElementById('canal').value;
+
+      const sucursal =
+        document.getElementById('sucursal').value;
+
+      const cliente =
+        document.getElementById('cliente').value;
+
+      const telefono =
+        document.getElementById('telefono').value;
+
+      const nota =
+        document.getElementById('nota').value;
+
+      const ventaResponse = await supabase
+        .from('ventas')
+        .insert({
+
+          perfume_id: perfume.id,
+
+          cantidad,
+
+          precio_unitario:
+            Number(perfume.precio || 0),
+
+          total,
+
+          cliente_nombre: cliente,
+
+          cliente_telefono: telefono,
+
+          metodo_pago: metodo,
+
+          canal_venta: canal,
+
+          sucursal,
+
+          nota,
+
+          usuario_id: usuario.id,
+
+          usuario_email: usuario.email
+
+        });
+
+      if (ventaResponse.error) {
+
+        alert('Error registrando venta');
+
+        console.log(ventaResponse.error);
+
+        return;
+
+      }
+
+      const updateResponse = await supabase
+        .from('perfumes')
+        .update({
+          stock: stockNuevo
+        })
+        .eq('id', perfume.id);
+
+      if (updateResponse.error) {
+
+        alert('Error actualizando stock');
+
+        return;
+
+      }
+
+      await supabase
+        .from('movimientos_inventario')
+        .insert({
+
+          perfume_id: perfume.id,
+
+          tipo: 'venta',
+
+          cantidad,
+
+          stock_anterior:
+            Number(perfume.stock || 0),
+
+          stock_nuevo:
+            stockNuevo,
+
+          sucursal_origen:
+            sucursal,
+
+          motivo:
+            'Venta registrada',
+
+          nota,
+
+          usuario_id:
+            usuario.id,
+
+          usuario_email:
+            usuario.email
+
+        });
+
+      alert('Venta registrada 🔥');
+
+      window.location.reload();
+
+    });
+
+    cargarPerfumes();
+
+  </script>
+
+  <style>
+
+    .ventasBox {
+      padding: 28px;
+    }
+
+    .grid {
+
+      display: grid;
+
+      grid-template-columns:
+        repeat(auto-fit, minmax(260px, 1fr));
+
+      gap: 22px;
+
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+
+      display: block;
+
+      margin-bottom: 10px;
+
+      color: var(--muted);
+
+      font-weight: bold;
+
+    }
+
+    textarea.input {
+
+      min-height: 120px;
+
+      padding-top: 14px;
+
+      resize: vertical;
+
+    }
+
+    .resumen {
+
+      margin-top: 28px;
+
+      display: grid;
+
+      grid-template-columns:
+        repeat(auto-fit, minmax(220px, 1fr));
+
+      gap: 20px;
+
+    }
+
+    .cardResumen {
+
+      padding: 24px;
+
+      text-align: center;
+
+    }
+
+    .cardResumen span {
+
+      display: block;
+
+      color: var(--muted);
+
+      margin-bottom: 12px;
+
+    }
+
+    .cardResumen strong {
+
+      font-size: 36px;
+
+      color: var(--gold2);
+
+    }
+
+    .registrarBtn {
+
+      width: 100%;
+
+      margin-top: 30px;
+
+      border: none;
+
+      border-radius: 22px;
+
+      padding: 20px;
+
+      cursor: pointer;
+
+      font-size: 18px;
+
+      font-weight: 900;
+
+      color: #111;
+
+      background:
+        linear-gradient(
+          135deg,
+          #8a6617,
+          #d4af37,
+          #f5d76e
+        );
+
+      box-shadow:
+        0 20px 40px rgba(212,175,55,.22);
+
+    }
+
+  </style>
+
+</AdminLayout>

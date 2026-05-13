@@ -1,0 +1,385 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import Sidebar from '../components/Sidebar.astro';
+import StatsCards from '../components/StatsCards.astro';
+---
+
+<AdminLayout title="Inventario Nuite">
+  <Fragment slot="sidebar">
+    <Sidebar />
+  </Fragment>
+
+  <div class="topbar">
+    <div>
+      <div class="page-title">Inventario</div>
+      <div class="page-subtitle">Administra stock y registra movimientos</div>
+    </div>
+
+    <button class="btn btn-primary" onclick="window.location.href='/admin/agregar'">
+      + Agregar perfume
+    </button>
+  </div>
+
+  <StatsCards
+    totalPerfumes={0}
+    stockTotal={0}
+    bajoStock={0}
+    valorInventario={0}
+  />
+
+  <div class="search-wrap">
+    <input
+      id="buscador"
+      class="input search-input"
+      type="text"
+      placeholder="Buscar perfume, marca, SKU o ubicación..."
+    />
+  </div>
+
+  <div id="grid" class="grid"></div>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+    const supabase = createClient(
+      'https://anawpjjrtxzutillpnoz.supabase.co',
+      'sb_publishable_s9BoS3q6FoCAHZ9BdPgH3g_uuR7UtNZ'
+    );
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) window.location.href = '/login';
+
+    const usuario = sessionData.session.user;
+    const grid = document.getElementById('grid');
+    const buscador = document.getElementById('buscador');
+
+    let perfumes = [];
+
+    async function cargarPerfumes() {
+      const { data } = await supabase
+        .from('perfumes')
+        .select('*')
+        .eq('activo', true)
+        .order('nombre');
+
+      perfumes = data || [];
+      renderPerfumes(perfumes);
+    }
+
+    function imagenPlaceholder(nombre) {
+      return `https://placehold.co/400x500/080808/d4af37?text=${encodeURIComponent(nombre || 'Nuite')}`;
+    }
+
+    function renderPerfumes(lista) {
+      grid.innerHTML = lista.map((p) => `
+        <article class="perfume-card glass">
+          <div class="image-box">
+            <img src="${p.imagen_url || imagenPlaceholder(p.nombre)}" alt="${p.nombre || ''}" />
+          </div>
+
+          <div class="info">
+            <div class="badge">Activo</div>
+            <h2>${p.nombre || ''}</h2>
+            <div class="marca">${p.marca || ''}</div>
+            <div class="extra">${p.ml || 100}ml · ${p.genero || 'Unisex'}</div>
+            <strong>$${Number(p.precio || 0).toLocaleString('es-CL')}</strong>
+            <div class="ubicacion">📍 ${p.ubicacion || 'Sin ubicación'}</div>
+
+            <div class="stock">
+              <button class="menos" data-id="${p.id}">−</button>
+              <span>${p.stock || 0}</span>
+              <button class="mas" data-id="${p.id}">+</button>
+            </div>
+
+            <button class="editar" onclick="window.location.href='/admin/agregar?id=${p.id}'">
+              ✏️ Editar
+            </button>
+
+            <button class="desactivar" data-id="${p.id}">
+              Desactivar
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function registrarMovimiento({
+      perfume,
+      tipo,
+      cantidad,
+      stockAnterior,
+      stockNuevo,
+      motivo = '',
+      nota = ''
+    }) {
+      await supabase
+        .from('movimientos_inventario')
+        .insert({
+          perfume_id: perfume.id,
+          tipo,
+          cantidad,
+          stock_anterior: stockAnterior,
+          stock_nuevo: stockNuevo,
+          sucursal_origen: perfume.sucursal || perfume.ubicacion || '',
+          sucursal_destino: perfume.sucursal || perfume.ubicacion || '',
+          motivo,
+          nota,
+          usuario_id: usuario.id,
+          usuario_email: usuario.email
+        });
+    }
+
+    buscador.addEventListener('input', () => {
+      const texto = buscador.value.toLowerCase();
+
+      const filtrados = perfumes.filter((p) =>
+        String(p.nombre || '').toLowerCase().includes(texto) ||
+        String(p.marca || '').toLowerCase().includes(texto) ||
+        String(p.ubicacion || '').toLowerCase().includes(texto) ||
+        String(p.codigo_sku || '').toLowerCase().includes(texto)
+      );
+
+      renderPerfumes(filtrados);
+    });
+
+    document.addEventListener('click', async (e) => {
+      if (e.target.classList.contains('mas') || e.target.classList.contains('menos')) {
+        const id = e.target.dataset.id;
+        const perfume = perfumes.find((p) => p.id === id);
+        if (!perfume) return;
+
+        const stockAnterior = Number(perfume.stock || 0);
+        let stockNuevo = stockAnterior;
+
+        if (e.target.classList.contains('mas')) stockNuevo++;
+        if (e.target.classList.contains('menos')) stockNuevo = Math.max(0, stockNuevo - 1);
+
+        const diferencia = stockNuevo - stockAnterior;
+
+        if (diferencia === 0) return;
+
+        const tipo = diferencia > 0 ? 'entrada_stock' : 'salida_stock';
+
+        const { error } = await supabase
+          .from('perfumes')
+          .update({ stock: stockNuevo })
+          .eq('id', id);
+
+        if (error) {
+          alert('Error al actualizar stock');
+          return;
+        }
+
+        await registrarMovimiento({
+          perfume,
+          tipo,
+          cantidad: Math.abs(diferencia),
+          stockAnterior,
+          stockNuevo,
+          motivo: diferencia > 0 ? 'Ajuste rápido +1' : 'Ajuste rápido -1',
+          nota: 'Movimiento realizado desde panel principal'
+        });
+
+        perfume.stock = stockNuevo;
+        renderPerfumes(perfumes);
+      }
+
+      if (e.target.classList.contains('desactivar')) {
+        const id = e.target.dataset.id;
+        const perfume = perfumes.find((p) => p.id === id);
+        if (!perfume) return;
+
+        const confirmar = confirm(`¿Desactivar ${perfume.nombre}? No se borrará, solo quedará oculto.`);
+
+        if (!confirmar) return;
+
+        const { error } = await supabase
+          .from('perfumes')
+          .update({
+            activo: false,
+            eliminado_en: new Date().toISOString(),
+            eliminado_por: usuario.email
+          })
+          .eq('id', id);
+
+        if (error) {
+          alert('Error al desactivar producto');
+          return;
+        }
+
+        await registrarMovimiento({
+          perfume,
+          tipo: 'desactivar_producto',
+          cantidad: 0,
+          stockAnterior: Number(perfume.stock || 0),
+          stockNuevo: Number(perfume.stock || 0),
+          motivo: 'Producto desactivado',
+          nota: 'Producto ocultado del inventario activo'
+        });
+
+        perfumes = perfumes.filter((p) => p.id !== id);
+        renderPerfumes(perfumes);
+      }
+    });
+
+    cargarPerfumes();
+  </script>
+
+  <style is:global>
+    .search-wrap {
+      margin: 22px 0 24px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 22px;
+    }
+
+    .perfume-card {
+      padding: 22px;
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 20px;
+      align-items: center;
+      min-height: auto;
+    }
+
+    .image-box img {
+      width: 135px;
+      height: 210px;
+      object-fit: contain;
+      border-radius: 18px;
+      filter: drop-shadow(0 18px 28px rgba(0,0,0,.6));
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34,197,94,.12);
+      color: #9cffb7;
+      border: 1px solid rgba(34,197,94,.2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .badge::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+    }
+
+    .perfume-card h2 {
+      margin: 0;
+      font-size: 26px;
+      color: #fff7df;
+    }
+
+    .marca {
+      margin-top: 4px;
+      color: var(--gold2);
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .extra {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .perfume-card strong {
+      display: block;
+      margin-top: 10px;
+      font-size: 28px;
+      color: var(--gold2);
+    }
+
+    .ubicacion {
+      display: inline-flex;
+      margin-top: 10px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      color: white;
+    }
+
+    .stock {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 52px 1fr 52px;
+      gap: 8px;
+      align-items: center;
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(212,175,55,.25);
+      padding: 7px;
+      border-radius: 16px;
+    }
+
+    .stock button {
+      height: 42px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      color: var(--gold2);
+      font-size: 25px;
+      background: linear-gradient(135deg, rgba(212,175,55,.14), rgba(212,175,55,.04));
+    }
+
+    .stock span {
+      text-align: center;
+      font-size: 21px;
+      font-weight: bold;
+    }
+
+    .editar,
+    .desactivar {
+      width: 100%;
+      margin-top: 12px;
+      border-radius: 16px;
+      padding: 13px;
+      cursor: pointer;
+      font-size: 17px;
+      font-weight: bold;
+    }
+
+    .editar {
+      border: 1px solid rgba(212,175,55,.45);
+      color: var(--gold2);
+      background: linear-gradient(135deg, rgba(212,175,55,.15), rgba(212,175,55,.04));
+    }
+
+    .desactivar {
+      border: 1px solid rgba(239,68,68,.35);
+      color: #ffb4b4;
+      background: linear-gradient(135deg, rgba(239,68,68,.14), rgba(239,68,68,.04));
+    }
+
+    @media (max-width: 700px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .perfume-card {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+
+      .image-box img {
+        width: 170px;
+        height: 230px;
+        margin: auto;
+      }
+
+      .ubicacion {
+        justify-content: center;
+      }
+    }
+  </style>
+</AdminLayout>
